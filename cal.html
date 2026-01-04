@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Scientific Calculator+</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+* { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+body {
+    margin: 0;
+    height: 100vh;
+    background: radial-gradient(circle at top, #0f172a, #020617);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.calculator {
+    width: 380px;
+    padding: 20px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+}
+.display {
+    height: 90px;
+    background: rgba(0,0,0,0.65);
+    color: #e5e7eb;
+    border-radius: 16px;
+    padding: 15px;
+    font-size: 2.4rem;
+    text-align: right;
+    overflow-x: auto;
+    margin-bottom: 15px;
+}
+.buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+button { height: 60px; border-radius: 16px; border: none; cursor: pointer; }
+.number { background: #334155; color: white; }
+.operator { background: #f59e0b; color: white; }
+.scientific { background: #6366f1; color: white; }
+.clear { background: #ef4444; color: white; }
+.delete { background: #6b7280; color: white; }
+.equals { background: #22c55e; color: white; grid-row: span 2; height: 132px; }
+.cookie { background: #f97316; color: white; }
+.upgrades { background: #14b8a6; color: white; grid-column: span 2; }
+.counter { text-align: center; margin-top: 10px; color: #fde68a; }
+#upgradePage { display: none; }
+.upgrade-item { background: rgba(255,255,255,0.1); padding: 12px; border-radius: 12px; margin-bottom: 10px; }
+
+/* POPUP */
+#popup {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+.popup-box {
+    background: #020617;
+    padding: 20px;
+    border-radius: 16px;
+    color: white;
+    width: 300px;
+    text-align: center;
+}
+
+/* ACHIEVEMENTS */
+#achievements { margin-top: 10px; font-size: 0.8rem; color: #a5f3fc; }
+</style>
+</head>
+<body>
+
+<div id="popup">
+  <div class="popup-box">
+    <h3>Welcome Back! 👋</h3>
+    <p id="offlineText"></p>
+    <button onclick="closePopup()">Continue</button>
+  </div>
+</div>
+
+<div class="calculator" id="mainPage">
+    <div class="display" id="display">0</div>
+    <div class="buttons">
+        <button class="clear" onclick="clearDisplay()">AC</button>
+        <button class="delete" onclick="deleteLast()">⌫</button>
+        <button class="operator" onclick="appendOperator('+')">+</button>
+        <button class="operator" onclick="appendOperator('/')">÷</button>
+        <button class="scientific" onclick="applyFunc('sin')">sin</button>
+        <button class="scientific" onclick="applyFunc('cos')">cos</button>
+        <button class="scientific" onclick="applyFunc('tan')">tan</button>
+        <button class="operator" onclick="appendOperator('*')">×</button>
+        <button class="number" onclick="appendNumber('7')">7</button>
+        <button class="number" onclick="appendNumber('8')">8</button>
+        <button class="number" onclick="appendNumber('9')">9</button>
+        <button class="equals" onclick="calculate()">=</button>
+        <button class="number" onclick="appendNumber('4')">4</button>
+        <button class="number" onclick="appendNumber('5')">5</button>
+        <button class="number" onclick="appendNumber('6')">6</button>
+        <button class="number" onclick="appendNumber('1')">1</button>
+        <button class="number" onclick="appendNumber('2')">2</button>
+        <button class="number" onclick="appendNumber('3')">3</button>
+        <button class="number" onclick="appendNumber('0')">0</button>
+        <button class="cookie" onclick="clickCookie()">🍪</button>
+        <button class="upgrades" onclick="openUpgrades()">Upgrades</button>
+    </div>
+    <div class="counter" id="counter"></div>
+    <div id="achievements"></div>
+</div>
+
+<div class="calculator" id="upgradePage">
+    <h3 style="color:white;text-align:center">Upgrades</h3>
+    <div class="upgrade-item"><p>+1 Cookie Per Click</p><button onclick="buyClickUpgrade()">Buy (<span id="clickCost"></span>)</button></div>
+    <div class="upgrade-item"><p>Auto Clicker (+1 CPS)</p><button onclick="buyAutoClicker()">Buy (<span id="autoCost"></span>)</button></div>
+    <div class="upgrade-item"><p>Calculator Boost (2× CPC)</p><button onclick="buyBoost()">Buy (<span id="boostCost"></span>)</button></div>
+    <div class="upgrade-item"><p>Golden Oven (+5 CPS)</p><button onclick="buyOven()">Buy (<span id="ovenCost"></span>)</button></div>
+    <button class="upgrades" onclick="closeUpgrades()">Back</button>
+</div>
+
+<script>
+const display = document.getElementById("display");
+const counter = document.getElementById("counter");
+const achievementsDiv = document.getElementById("achievements");
+
+let cookies=0,cookiesPerClick=1,autoClickers=0;
+let clickCost=10,autoCost=25,boostCost=100,ovenCost=200;
+let achievements = { firstCookie:false, hundredCookies:false, firstCalc:false, bigCalc:false };
+let offlineEarned = 0;
+
+function saveGame(){localStorage.setItem("calcSave",JSON.stringify({cookies,cookiesPerClick,autoClickers,clickCost,autoCost,boostCost,ovenCost,display:display.textContent,achievements,lastTime:Date.now()}));}
+
+function loadGame(){const d=JSON.parse(localStorage.getItem("calcSave"));if(!d)return;cookies=d.cookies;cookiesPerClick=d.cookiesPerClick;autoClickers=d.autoClickers;clickCost=d.clickCost;autoCost=d.autoCost;boostCost=d.boostCost;ovenCost=d.ovenCost;display.textContent=d.display||"0";achievements=d.achievements||achievements;const now=Date.now();offlineEarned=Math.floor((now-(d.lastTime||now))/1000)*autoClickers;if(offlineEarned>0){cookies+=offlineEarned;document.getElementById("offlineText").textContent=`You earned ${offlineEarned} cookies while away!`;document.getElementById("popup").style.display="flex";}}
+
+function updateCounter(){counter.textContent=`Cookies: ${cookies} | CPC: ${cookiesPerClick} | CPS: ${autoClickers}`;document.getElementById("clickCost").textContent=clickCost;document.getElementById("autoCost").textContent=autoCost;document.getElementById("boostCost").textContent=boostCost;document.getElementById("ovenCost").textContent=ovenCost;checkAchievements();saveGame();}
+
+function checkAchievements(){let list=[];if(cookies>=1&&!achievements.firstCookie){achievements.firstCookie=true;list.push("🍪 First Cookie!");}if(cookies>=100&&!achievements.hundredCookies){achievements.hundredCookies=true;list.push("💯 100 Cookies!");}if(parseFloat(display.textContent)>0&&!achievements.firstCalc){achievements.firstCalc=true;list.push("🧮 First Calculation!");}if(parseFloat(display.textContent)>=1000&&!achievements.bigCalc){achievements.bigCalc=true;list.push("🚀 Big Brain Math (1000+)");}achievementsDiv.innerHTML=list.join("<br>");}
+
+function closePopup(){document.getElementById("popup").style.display="none";}
+function clickCookie(){cookies+=cookiesPerClick;updateCounter();}
+function buyClickUpgrade(){if(cookies>=clickCost){cookies-=clickCost;cookiesPerClick++;clickCost=Math.floor(clickCost*1.5);updateCounter();}}
+function buyAutoClicker(){if(cookies>=autoCost){cookies-=autoCost;autoClickers++;autoCost=Math.floor(autoCost*1.7);updateCounter();}}
+function buyBoost(){if(cookies>=boostCost){cookies-=boostCost;cookiesPerClick*=2;boostCost*=2;updateCounter();}}
+function buyOven(){if(cookies>=ovenCost){cookies-=ovenCost;autoClickers+=5;ovenCost*=2;updateCounter();}}
+
+setInterval(()=>{cookies+=autoClickers;updateCounter();},1000);
+
+function openUpgrades(){mainPage.style.display="none";upgradePage.style.display="block";}
+function closeUpgrades(){upgradePage.style.display="none";mainPage.style.display="block";}
+function appendNumber(n){display.textContent=display.textContent==="0"?n:display.textContent+n;updateCounter();}
+function appendOperator(o){display.textContent+=o;saveGame();}
+function clearDisplay(){display.textContent="0";saveGame();}
+function deleteLast(){display.textContent=display.textContent.slice(0,-1)||"0";saveGame();}
+function calculate(){try{display.textContent=eval(display.textContent)}catch{display.textContent="Error"}updateCounter();}
+function applyFunc(f){let v=parseFloat(display.textContent);if(isNaN(v))return;if(f==="sin")v=Math.sin(v);if(f==="cos")v=Math.cos(v);if(f==="tan")v=Math.tan(v);display.textContent=v;updateCounter();}
+
+loadGame();
+updateCounter();
+</script>
+</body>
+</html>
